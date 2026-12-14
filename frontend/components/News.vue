@@ -9,6 +9,7 @@
         <li>Lånetyperna In-library use only, Interlibrary-in loan och Interlibrary-in loan In-library-use-only visas i fetstil.</li>
         <li>Status "In process" visas i fetstil i framplockningslistan.</li>
         <li>Rensning av reservationshyllan kraschar inte längre när en låntagare saknar reservationsnummer.</li>
+        <li>Inaktiva användare med expiredate kan nu göras pinbyte på och då tas expiredate bort och kontot aktiveras igen.</li>
       </ul>
     </div>
     <h4>5 augusti 2026</h4>
