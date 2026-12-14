@@ -100,6 +100,9 @@
       <div v-if="separatePages" class="pagebreak"></div>
     </div>
   </div>
+  <div v-else-if="errorMessage" class="error">
+    {{ errorMessage }} <span class="btn reload" @click="getSlips()">Försök igen</span>
+  </div>
   <div v-else><img src="/assets/1481.gif" alt=""></div>
   <!-- <div v-else-if="!selectedLibrary && updated && requests && requests.length>0">Select a library above.</div>
   <div v-else-if="updated">Nothing paged</div> -->
@@ -111,6 +114,7 @@
   const finishedLoading = ref(false)
   const updated = ref()
   const requests = ref([])
+  const errorMessage = ref(null)
   const separatePages = ref()
   const libs = computed(() => {
     let libraries = [...new Set(requests.value.map(req => req.item.location.libraryName))]
@@ -167,9 +171,16 @@
   const getSlips = async () => {
     updated.value = Date.now()
     finishedLoading.value = false
+    errorMessage.value = null
     requests.value=[]
     // const { data: slips } = await useFetch('/api/getPagingSlips', {server: false})
-    const slips = await $fetch('/api/getPagingSlips')
+    let slips
+    try {
+      slips = await $fetch('/api/getPagingSlips')
+    } catch (error) {
+      errorMessage.value = handleFetchError(error)
+      return
+    }
 
     // Rensa bara om hämtningen lyckades, annars skulle alla avbockningar försvinna vid ett fel
     if (Array.isArray(slips)) {
@@ -218,6 +229,9 @@
     margin-bottom: 1rem;
     padding: .3rem;
     border-radius: 5px;
+  }
+  .error {
+    color: red;
   }
   .picked {
     background-color: #e6e6e6;

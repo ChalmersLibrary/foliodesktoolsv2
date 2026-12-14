@@ -50,6 +50,7 @@ class FolioCommunicator {
       return requests
     } catch (error) {
       console.error(error.message);
+      throw error
     }
   }
 
@@ -61,6 +62,7 @@ class FolioCommunicator {
       return sp
     } catch (error) {
       console.error(error.message);
+      throw error
     }
   }
 
@@ -88,6 +90,7 @@ class FolioCommunicator {
       return response
     } catch (error) {
       console.error(error.message);
+      throw error
     }
   }
 

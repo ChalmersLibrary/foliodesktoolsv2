@@ -10,7 +10,10 @@
       </span>
       <ShelfClearceList class="avoidPageBreak" :shelfList="shelfList" />
     </div>
-    <div v-if="!finishedLoading && selectedLibrary">
+    <div v-if="errorMessage" class="error">
+      {{ errorMessage }} <span class="btn reload" @click="getShelfList()">Försök igen</span>
+    </div>
+    <div v-else-if="!finishedLoading && selectedLibrary">
       <img src="/assets/1481.gif" alt="">
     </div>
     <ShelfHelp class="noprint" />
@@ -24,6 +27,7 @@
   const updated = ref()
   const shelfList = ref([])
   const shelfTotal = ref()
+  const errorMessage = ref(null)
   
   const { data: libraries } = await useFetch('/api/getServicePoints')
   
@@ -39,8 +43,15 @@
 
   const getShelfList = async () => {
     finishedLoading.value = false
+    errorMessage.value = null
     updated.value = new Date()
-    const shelfListResponse:any = await $fetch(`/api/getShelfList/${selectedLibrary.value}`)
+    let shelfListResponse:any
+    try {
+      shelfListResponse = await $fetch(`/api/getShelfList/${selectedLibrary.value}`)
+    } catch (error) {
+      errorMessage.value = handleFetchError(error)
+      return
+    }
     shelfList.value = shelfListResponse.requests
     shelfTotal.value = shelfListResponse.totalRecords
     finishedLoading.value = true
@@ -59,6 +70,9 @@
   .reload {
     background-color: #04aa6d;
     color: white;
+  }
+  .error {
+    color: red;
   }
   .active {
     background: #364497;

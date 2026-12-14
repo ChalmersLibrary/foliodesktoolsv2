@@ -69,6 +69,9 @@ router.get('/user/:barcode', verifyToken,  async (req, res) => {
   
   try {
     let user = await folio.getUserWithBarcode(barcode)
+    if (!user) {
+      return res.status(404).send('Användaren hittades inte')
+    }
     user.pwdReset = deniedGroups.includes(user.patronGroup)?false:true
     // console.log(JSON.stringify(user,0,2));
     
@@ -106,6 +109,7 @@ router.get('/getPagingSlips', verifyToken, async (req,res) => {
     res.json(slips)
   } catch (error) {
     console.error(error.message)
+    res.status(500).send('Kunde inte hämta framplockningslistan')
   }
 })
 
@@ -115,6 +119,7 @@ router.get('/getServicePoints', verifyToken, async (req,res) => {
     res.json(sp)
   } catch (error) {
     console.error(error.message);
+    res.status(500).send('Kunde inte hämta servicepunkter')
   }
 })
 
@@ -125,6 +130,7 @@ router.get('/getShelfList/:id', verifyToken, async (req, res) => {
     res.json(shelfList)
   } catch (error) {
     console.error(error.message);
+    res.status(500).send('Kunde inte hämta reservationshyllan')
   }
 })
 
