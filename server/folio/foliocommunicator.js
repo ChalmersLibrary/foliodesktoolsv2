@@ -112,6 +112,7 @@ class FolioCommunicator {
 
   async getItemLoanType(itemId) {
     if (!itemId) return undefined
+    await this._checkSession()
     try {
       const item = await this.session.folioFetch(`/inventory/items/${itemId}`)
       return (item.temporaryLoanType ?? item.permanentLoanType)?.name
