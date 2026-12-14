@@ -14,8 +14,8 @@
       <div>Email: {{user.personal.email}}</div>
       <div>External system id: {{user.externalSystemId}}</div>
       <div v-if="user.pwdReset && user.reactivateOnPinChange" class="pinInfo">
-        Användaren är inaktiv och gick ut {{ user.expirationDate.substring(0, 10) }}.
-        Vid PIN-byte tas utgångsdatumet bort och användaren blir aktiv igen.
+        Användaren är har status Inactive med expiration date {{ user.expirationDate.substring(0, 10) }}.
+        Vid PIN-byte tas expiration date bort och användaren får status Active.
       </div>
       <div v-if="user.pwdReset && (user.active || user.reactivateOnPinChange)">
         <label for="pin1">PIN-kod (6 siffror)</label>
