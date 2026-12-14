@@ -20,7 +20,10 @@
         <input v-model="pin2" class="masked-input" autocomplete="off" v-on:keyup.enter="changePin"  maxlength="6">
         <br />
         <button v-if="pinOk" @click="changePin">Byt PIN-kod</button>
-        <div v-else-if="pin1 && pin1.length == 6 && pin2 && pin2.length == 6">Pinkoderna är inte lika.</div>
+        <div v-else-if="pin1 && pin1.length == 6 && pin2 && pin2.length == 6">
+          <span v-if="pin1 !== pin2">Pinkoderna är inte lika.</span>
+          <span v-else-if="!/^\d{6}$/.test(pin1)">PIN-koden får bara innehålla siffror.</span>
+        </div>
       </div>
       <br>
       <div v-if="pinMessageOk" class="pinMessageOk">{{pinMessageOk}}</div>
@@ -44,7 +47,7 @@
   const pinMessageOk = ref(null)
   const searched = ref(false)
   const pinOk = computed(() => {
-    return pin1.value === pin2.value && pin1.value !== null && pin1.value.length == 6 && pin1.value != user.value.username.substring(0, 6)
+    return pin1.value === pin2.value && /^\d{6}$/.test(pin1.value ?? '') && pin1.value != user.value.username.substring(0, 6)
   })
 
   const getUser = async () => {

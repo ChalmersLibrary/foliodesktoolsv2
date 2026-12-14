@@ -12,6 +12,8 @@ const deniedGroups = process.env.DENIEDGROUPS
 let folio = new FolioCommunicator(process.env.OKAPIURL, process.env.OKAPITENANT, process.env.OKAPIUSER, process.env.OKAPIPWD)
 
 
+const isPinResetAllowed = (user) => !(deniedGroups ?? '').includes(user.patronGroup)
+
 const verifyToken = (req, res, next) => {
   const token = req.cookies["token"] || req.headers['authorization'] || req.headers.authorization
 
@@ -73,7 +75,7 @@ router.get('/user/:barcode', verifyToken,  async (req, res) => {
     if (!user) {
       return res.status(404).send('Användaren hittades inte')
     }
-    user.pwdReset = deniedGroups.includes(user.patronGroup)?false:true
+    user.pwdReset = isPinResetAllowed(user)
     // console.log(JSON.stringify(user,0,2));
     
     res.json(user)
@@ -90,8 +92,19 @@ router.post('/user/changepin', verifyToken, async (req,res) => {
   // console.log(username, password);
   
 
+  if (typeof password !== 'string' || !/^\d{6}$/.test(password)) {
+    return res.status(400).send('PIN-koden måste vara 6 siffror')
+  }
+
   try {
-    const resp = await folio.updatePassword(username, password)
+    const user = await folio.getUser(username)
+    if (!user) {
+      return res.status(404).send('Användaren hittades inte')
+    }
+    if (!user.active || !isPinResetAllowed(user)) {
+      return res.status(403).send('PIN-byte är inte tillåtet för användaren')
+    }
+    const resp = await folio.createOrUpdateCredentials(user.id, password)
     res.send(resp)
   } catch (error) {
     console.error('PIN-byte misslyckades:', error.message);

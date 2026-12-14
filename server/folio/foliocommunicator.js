@@ -1,5 +1,8 @@
 import Folio from '@indexdata/foliojs'
 
+// Escapar ett värde för användning inom citattecken i en CQL-fråga och URL-kodar resultatet
+const cqlValue = (value) => encodeURIComponent(String(value).replace(/[\\"*?^]/g, '\\$&'))
+
 class FolioCommunicator {
   constructor(url, tenant, username, password) {
     this.url = url
@@ -27,7 +30,7 @@ class FolioCommunicator {
     await this._checkSession()
     
     const path = "/users?limit=1&query="
-    const query = `(barcode="${barcode}" or username="${barcode}")`
+    const query = `(barcode="${cqlValue(barcode)}" or username="${cqlValue(barcode)}")`
     const body = await this.session.folioFetch(path+query)
     return body.users[0]
   }
@@ -122,7 +125,7 @@ class FolioCommunicator {
     await this._checkSession()
 
     let path = "/users?limit=1&query=";
-    let query = '(username="' + username + '")';
+    let query = `(username="${cqlValue(username)}")`;
 
     let data = await this.session.folioFetch(path + query);
 
@@ -138,7 +141,7 @@ class FolioCommunicator {
     await this._checkSession()
 
     let path = "/users?limit=1&query=";
-    let query = '(externalSystemId="' + externalSystemId + '")';
+    let query = `(externalSystemId="${cqlValue(externalSystemId)}")`;
 
     let data = await this.session.folioFetch(path + query);
 
@@ -148,14 +151,6 @@ class FolioCommunicator {
     }
 
     return res;
-  }
-
-  async updatePassword(username, password) {
-    const user = await this.getUser(username);
-    if (!user) {
-      throw new Error(`Användaren ${username} hittades inte`)
-    }
-    return await this.createOrUpdateCredentials(user.id, password);
   }
 
   async _checkSession() {
