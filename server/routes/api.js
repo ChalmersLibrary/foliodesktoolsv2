@@ -32,6 +32,12 @@ const verifyToken = (req, res, next) => {
   return next()
 }
 
+// Miljö (t.ex. development/test/production) så att gränssnittet kan markera icke-produktion.
+// Kräver ingen inloggning eftersom menyn visas även på inloggningssidan.
+router.get('/environment', (req, res) => {
+  res.json({ environment: process.env.NODE_ENV ?? 'production' })
+})
+
 router.post('/session/login', (req,res) => {
   try {
     const {username, password} = req.body
