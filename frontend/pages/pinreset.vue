@@ -34,6 +34,7 @@
     <div v-else-if="searched" class="pinMessage">
       Användaren hittas inte.
     </div>
+    <div v-else-if="pinMessage" class="pinMessage">{{ pinMessage }}</div>
     <PinHelp />
   </div>
 </template>
@@ -52,9 +53,21 @@
 
   const getUser = async () => {
     pinMessage.value = null
+    pinMessageOk.value = null
+    searched.value = false
+    user.value = null
+    if (!barcode.value) return
+    try {
+      user.value = await $fetch(`/api/user/${encodeURIComponent(barcode.value)}`)
+    } catch (error) {
+      if (error?.response?.status === 404) {
+        searched.value = true
+      } else {
+        pinMessage.value = handleFetchError(error, 'Något gick fel när användaren skulle hämtas. Försök igen.')
+      }
+      return
+    }
     searched.value = true
-    const {data: userResponse} = await useFetch(`/api/user/${barcode.value}`)
-    user.value = userResponse.value
     if(user.value.pwdReset == false) {
       pinMessage.value = 'Pin reset not allowed'
     }
