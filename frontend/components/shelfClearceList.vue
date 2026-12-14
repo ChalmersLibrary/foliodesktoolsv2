@@ -10,6 +10,7 @@
        <!-- ({{request.item.barcode }}) -->
        <br />
       <span>Barcode: </span> {{ request.item.barcode }}<br />
+      <span>Lånetyp: </span> {{ request.item.loanType ?? '-' }}<br />
       <!-- <strong>CallNumber:</strong> {{ request.item.callNumber }}
       {{request.item.callNumberComponents.suffix}}<br /> -->
       <span>Request status: </span> {{ request.status }} <br />

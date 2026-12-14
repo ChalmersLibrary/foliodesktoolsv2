@@ -74,11 +74,23 @@ class FolioCommunicator {
         let request = response.requests[index];
         let user = await this.getUserWithBarcode(request.requester.barcode)
         response.requests[index].requester.middleName=user?.personal?.middleName;
+        response.requests[index].item.loanType = await this.getItemLoanType(request.itemId)
       }
       
       return response
     } catch (error) {
       console.error(error.message);
+    }
+  }
+
+  async getItemLoanType(itemId) {
+    if (!itemId) return undefined
+    try {
+      const item = await this.session.folioFetch(`/inventory/items/${itemId}`)
+      return (item.temporaryLoanType ?? item.permanentLoanType)?.name
+    } catch (error) {
+      console.error(`Kunde inte hämta lånetyp för exemplar ${itemId}: ${error.message}`)
+      return undefined
     }
   }
 
