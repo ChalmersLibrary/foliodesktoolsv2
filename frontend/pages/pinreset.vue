@@ -10,9 +10,14 @@
       <div>Username: {{user.username}}</div>
       <div>Barcode: {{user.barcode}}</div>
       <div>Active: {{user.active}}</div>
+      <div v-if="user.expirationDate">Utgångsdatum: {{ user.expirationDate.substring(0, 10) }}</div>
       <div>Email: {{user.personal.email}}</div>
       <div>External system id: {{user.externalSystemId}}</div>
-      <div v-if="user.pwdReset && user.active">
+      <div v-if="user.pwdReset && user.reactivateOnPinChange" class="pinInfo">
+        Användaren är inaktiv och gick ut {{ user.expirationDate.substring(0, 10) }}.
+        Vid PIN-byte tas utgångsdatumet bort och användaren blir aktiv igen.
+      </div>
+      <div v-if="user.pwdReset && (user.active || user.reactivateOnPinChange)">
         <label for="pin1">PIN-kod (6 siffror)</label>
         <input v-model="pin1" class="masked-input" autocomplete="off" maxlength="6">
         <br>
@@ -70,8 +75,7 @@
     searched.value = true
     if(user.value.pwdReset == false) {
       pinMessage.value = 'Pin reset not allowed'
-    }
-    if(user.value.active != true) {
+    } else if(user.value.active != true && !user.value.reactivateOnPinChange) {
       pinMessage.value = 'User not active'
     }
   }
@@ -92,21 +96,26 @@
         password: pin1.value
       }
       try {
-        const { data: changePwd } = await $fetch("/api/user/changepin", {
+        const response = await $fetch("/api/user/changepin", {
           method: 'POST',
           body: postdata
         })
         pin1.value=null
         pin2.value=null
-        pinMessageOk.value= "Pin changed successfully"
         pinMessage.value = ""
-        
+        if (response?.reactivated) {
+          // Visa det nya läget utan att hämta om användaren
+          user.value = { ...user.value, active: true, expirationDate: undefined, reactivateOnPinChange: false }
+          pinMessageOk.value = "Pin changed successfully. Användaren är aktiverad igen och utgångsdatumet är borttaget."
+        } else {
+          pinMessageOk.value = "Pin changed successfully"
+        }
       } catch (error) {
         console.log(error.message)
         pin1.value=null
         pin2.value=null
         pinMessageOk.value= null
-        pinMessage.value = "Something went wrong"
+        pinMessage.value = typeof error?.data === 'string' && error.data ? error.data : "Something went wrong"
       }
       
     }
@@ -122,6 +131,10 @@
   }
   .pinMessage {
     color: red;
+  }
+  .pinInfo {
+    margin: .5rem 0;
+    color: #8a5a00;
   }
   .masked-input {
     -webkit-text-security: disc;

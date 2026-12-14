@@ -138,6 +138,13 @@ class FolioCommunicator {
     return res;
   }
 
+  // Aktiverar en användare och tar bort utgångsdatumet. FOLIO kräver hela posten vid PUT.
+  async reactivateUser(user) {
+    await this._checkSession()
+    const { expirationDate, ...rest } = user
+    await this.session.folioFetch(`/users/${user.id}`, { method: 'PUT', json: { ...rest, active: true } })
+  }
+
   async getUserByExternalSystemId(externalSystemId) {
     await this._checkSession()
 

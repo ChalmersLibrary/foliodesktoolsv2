@@ -13,6 +13,8 @@ let folio = new FolioCommunicator(process.env.OKAPIURL, process.env.OKAPITENANT,
 
 
 const isPinResetAllowed = (user) => !(deniedGroups ?? '').includes(user.patronGroup)
+// Inaktiva användare med utgångsdatum får byta PIN; de aktiveras då igen
+const needsReactivation = (user) => !user.active && !!user.expirationDate
 
 const verifyToken = (req, res, next) => {
   const token = req.cookies["token"] || req.headers['authorization'] || req.headers.authorization
@@ -82,6 +84,7 @@ router.get('/user/:barcode', verifyToken,  async (req, res) => {
       return res.status(404).send('Användaren hittades inte')
     }
     user.pwdReset = isPinResetAllowed(user)
+    user.reactivateOnPinChange = needsReactivation(user)
     // console.log(JSON.stringify(user,0,2));
     
     res.json(user)
@@ -107,11 +110,22 @@ router.post('/user/changepin', verifyToken, async (req,res) => {
     if (!user) {
       return res.status(404).send('Användaren hittades inte')
     }
-    if (!user.active || !isPinResetAllowed(user)) {
-      return res.status(403).send('PIN-byte är inte tillåtet för användaren')
+    const reactivate = needsReactivation(user)
+    // 422 och inte 403, så att gränssnittet inte tolkar det som utgången inloggning
+    if (!isPinResetAllowed(user) || !(user.active || reactivate)) {
+      return res.status(422).send('PIN-byte är inte tillåtet för användaren')
     }
-    const resp = await folio.createOrUpdateCredentials(user.id, password)
-    res.send(resp)
+    await folio.createOrUpdateCredentials(user.id, password)
+
+    if (reactivate) {
+      try {
+        await folio.reactivateUser(user)
+      } catch (error) {
+        console.error('Återaktivering misslyckades:', error.message)
+        return res.status(500).send('PIN-koden byttes, men användaren kunde inte aktiveras igen')
+      }
+    }
+    res.json({ reactivated: reactivate })
   } catch (error) {
     console.error('PIN-byte misslyckades:', error.message);
     res.status(500).send('PIN-byte misslyckades')
