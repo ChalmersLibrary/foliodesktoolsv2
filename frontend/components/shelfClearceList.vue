@@ -2,7 +2,7 @@
   <!-- <div>{{ shelfList.length }}</div> -->
   <div v-if="shelfList.length > 0">
     <p>{{ shelfList.length }} <span v-if="shelfList.length == 1">bok</span><else v-else>böcker</else> att rensa från reservationshyllan.</p>
-    <div class="shelfList avoidPageBreak" v-for="request in sortedShelfList" key="request.id">
+    <div class="shelfList avoidPageBreak" v-for="request in sortedShelfList" :key="request.id">
       <!-- Sortera på namn -->
       <span>Reservationsnummer: </span>
       <strong>{{ request.requester?.middleName }}</strong><br />
