@@ -37,7 +37,8 @@ router.post('/session/login', (req,res) => {
     if(!(username && password)) {
       res.status(400).send(`Missing parameters, ${req.body.username}, ${req.body.password}`)
     }
-    if(username in users && users[username]==password) {
+    // Object.hasOwn: "username in users" träffar även ärvda egenskaper som toString
+    if(Object.hasOwn(users, username) && users[username] === password) {
       let expires = Math.floor(Date.now() / 1000) + (4*60*60)
       let user = {username}
       const token = jwt.sign({user, exp: expires}, jwtSecret)
