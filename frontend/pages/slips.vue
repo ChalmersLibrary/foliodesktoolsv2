@@ -61,6 +61,11 @@
         <strong>{{ request.item.barcode }}</strong>
       </div>
       <div>
+        <span>Loan type: </span>
+        <strong v-if="isHighlightedLoanType(request.item.loanType)">{{ request.item.loanType }}</strong>
+        <span v-else>{{ request.item.loanType ?? '-' }}</span>
+      </div>
+      <div>
         <span>Status: </span>
         <span>{{ request.item.status }}</span>
         <!-- Feta om item staus är in process -->

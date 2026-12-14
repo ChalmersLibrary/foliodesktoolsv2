@@ -43,7 +43,13 @@ class FolioCommunicator {
       let paged = await this.session.folioFetch('/circulation/requests?limit=100&query=(requestType="Page" and status="Open - Not yet filled") sortby requestDate')
       let recalls = await this.session.folioFetch('/circulation/requests?limit=500&query=(requestType="Recall" and status="Open - Not yet filled") sortby requestDate')
 
-      return [...paged.requests, ...recalls.requests.filter(request => request.item.status == 'In process')]
+      const requests = [...paged.requests, ...recalls.requests.filter(request => request.item.status == 'In process')]
+
+      for (const request of requests) {
+        request.item.loanType = await this.getItemLoanType(request.itemId)
+      }
+
+      return requests
     } catch (error) {
       console.error(error.message);
     }
