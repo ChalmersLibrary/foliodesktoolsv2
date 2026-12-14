@@ -67,8 +67,8 @@
       </div>
       <div>
         <span>Status: </span>
-        <span>{{ request.item.status }}</span>
-        <!-- Feta om item staus är in process -->
+        <strong v-if="request.item.status == 'In process'">{{ request.item.status }}</strong>
+        <span v-else>{{ request.item.status }}</span>
       </div>
       <div>
         <span>Pickup at: </span>
