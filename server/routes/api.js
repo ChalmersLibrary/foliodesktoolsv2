@@ -35,7 +35,7 @@ router.post('/session/login', (req,res) => {
     const {username, password} = req.body
 
     if(!(username && password)) {
-      res.status(400).send(`Missing parameters, ${req.body.username}, ${req.body.password}`)
+      return res.status(400).send('Användarnamn och lösenord krävs')
     }
     // Object.hasOwn: "username in users" träffar även ärvda egenskaper som toString
     if(Object.hasOwn(users, username) && users[username] === password) {
@@ -49,7 +49,8 @@ router.post('/session/login', (req,res) => {
       res.status(401).send('Invalid credentials!')
     }
   } catch (error) {
-    console.log(error.message);        
+    console.error(error.message);
+    res.status(500).send('Inloggningen misslyckades')
   }
 })
 
