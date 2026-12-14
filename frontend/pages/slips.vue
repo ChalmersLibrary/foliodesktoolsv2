@@ -156,11 +156,12 @@
 
   const updateTime = computed(() => new Date(updated.value).toLocaleTimeString())
   const filteredRequests = computed(() => {
+    // Saknade värden behandlas som tom sträng så att jämförelsen blir konsekvent
+    const compare = (x, y) => (x ?? '').localeCompare(y ?? '')
     return requests.value.filter(request => request.item.location.libraryName === selectedLibrary.value).sort((a,b) => {
-      let location = a.item.location.name.localeCompare(b.item.location.name);
-      let callNumber = (a.item.callNumber && b.item.callNumber) ? a.item.callNumber.localeCompare(b.item.callNumber) : -1;
-      let suffix = (a.item.callNumberComponents.suffix && b.item.callNumberComponents.suffix) ? a.item.callNumberComponents.suffix.localeCompare(b.item.callNumberComponents.suffix) : -1; 
-      return location || callNumber || suffix;      
+      return compare(a.item.location?.name, b.item.location?.name)
+        || compare(a.item.callNumber, b.item.callNumber)
+        || compare(a.item.callNumberComponents?.suffix, b.item.callNumberComponents?.suffix)
     })
   })
 
