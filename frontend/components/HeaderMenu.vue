@@ -1,6 +1,6 @@
 <template>
   <header class="noprint">
-    <div class="topnav" :class="{ responsive: menuOpen }">
+    <div class="topnav" :class="{ responsive: menuOpen, nonProduction: isNonProduction }" :title="isNonProduction ? `Miljö: ${environment}` : undefined">
       <nuxt-link class="navlink" to="/">Hem</nuxt-link>
       <nuxt-link class="navlink" v-if="authenticated" to="/pinreset">PIN-kod</nuxt-link>
       <nuxt-link class="navlink" v-if="authenticated" to="/slips">Framplockning</nuxt-link>
@@ -26,6 +26,18 @@
   const router = useRouter();
   const menuOpen = ref(false);
 
+  // Rödaktig meny i development/test. Hämtas i webbläsaren eftersom sidan genereras statiskt.
+  const environment = ref<string | null>(null);
+  const isNonProduction = computed(() => ['development', 'test'].includes(environment.value ?? ''));
+  onMounted(async () => {
+    try {
+      const response: any = await $fetch('/api/environment');
+      environment.value = response.environment;
+    } catch {
+      environment.value = null;
+    }
+  });
+
   const { logUserOut } = useAuthStore();
   const { authenticated } = storeToRefs(useAuthStore()); // make authenticated state reactive
 
@@ -49,6 +61,9 @@
   .topnav {
     background-color: #333;
     overflow: hidden;
+  }
+  .topnav.nonProduction {
+    background-color: #8b2323;
   }
 
   /* Style the links inside the navigation bar */

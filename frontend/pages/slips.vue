@@ -20,9 +20,19 @@
         Separate Pages
       </label> -->
     </div>
-    <div>Antal reservationer: {{ filteredRequests.length }}</div>
+    <div>Antal reservationer: {{ filteredRequests.length }} <span class="noprint">({{ pickedCount }} hämtade)</span></div>
     <p></p>
-    <div class="request avoidPageBreak" v-for="request in filteredRequests" :key="request.id">
+    <div class="request avoidPageBreak" :class="{ picked: picked.has(request.id) }" v-for="request in filteredRequests" :key="request.id">
+      <span
+        class="btn pickBtn noprint"
+        :class="{ active: picked.has(request.id) }"
+        role="checkbox"
+        :aria-checked="picked.has(request.id)"
+        tabindex="0"
+        @click="togglePicked(request.id)"
+        @keydown.enter.prevent="togglePicked(request.id)"
+        @keydown.space.prevent="togglePicked(request.id)"
+      >Hämtad</span>
       <div>
         <span>Location: </span>
         <strong>{{ request.item.location.name }}</strong>
@@ -32,7 +42,7 @@
         <span>Callnumber: </span>
         <strong>
           {{ request.item.callNumber }}
-          {{request.item.callNumberComponents.suffix}}
+          {{request.item.callNumberComponents?.suffix}}
         </strong>
       </div>
       <div>
@@ -43,9 +53,8 @@
           <span>Author: </span>
           <span
             v-for="author in request.instance.contributorNames"
-            v-html="author.name" :key="author.name"
-          >
-          </span>
+            :key="author.name"
+          >{{ author.name }}</span>
         </div>
       </div>
       <div v-if="request.instance.editions!=null">
@@ -61,9 +70,14 @@
         <strong>{{ request.item.barcode }}</strong>
       </div>
       <div>
+        <span>Loan type: </span>
+        <strong v-if="isHighlightedLoanType(request.item.loanType)">{{ request.item.loanType }}</strong>
+        <span v-else>{{ request.item.loanType ?? '-' }}</span>
+      </div>
+      <div>
         <span>Status: </span>
-        <span>{{ request.item.status }}</span>
-        <!-- Feta om item staus är in process -->
+        <strong v-if="request.item.status == 'In process'">{{ request.item.status }}</strong>
+        <span v-else>{{ request.item.status }}</span>
       </div>
       <div>
         <span>Pickup at: </span>
@@ -85,6 +99,9 @@
       <div v-if="separatePages" class="pagebreak"></div>
     </div>
   </div>
+  <div v-else-if="errorMessage" class="error">
+    {{ errorMessage }} <span class="btn reload" @click="getSlips()">Försök igen</span>
+  </div>
   <div v-else><img src="/assets/1481.gif" alt=""></div>
   <!-- <div v-else-if="!selectedLibrary && updated && requests && requests.length>0">Select a library above.</div>
   <div v-else-if="updated">Nothing paged</div> -->
@@ -96,18 +113,54 @@
   const finishedLoading = ref(false)
   const updated = ref()
   const requests = ref([])
+  const errorMessage = ref(null)
   const separatePages = ref()
   const libs = computed(() => {
     let libraries = [...new Set(requests.value.map(req => req.item.location.libraryName))]
     return libraries
   })
+  // Avbockade (hämtade) request-id:n sparas i webbläsaren så att de överlever en uppdatering
+  const PICKED_KEY = 'pagingSlips.picked'
+  const picked = ref(new Set())
+
+  const loadPicked = () => {
+    try {
+      picked.value = new Set(JSON.parse(localStorage.getItem(PICKED_KEY) ?? '[]'))
+    } catch {
+      picked.value = new Set()
+    }
+  }
+
+  const savePicked = () => {
+    localStorage.setItem(PICKED_KEY, JSON.stringify([...picked.value]))
+  }
+
+  const togglePicked = (id) => {
+    const next = new Set(picked.value)
+    next.has(id) ? next.delete(id) : next.add(id)
+    picked.value = next
+    savePicked()
+  }
+
+  // Ta bort avbockningar för reservationer som inte längre finns i listan
+  const prunePicked = (currentIds) => {
+    const next = new Set([...picked.value].filter(id => currentIds.has(id)))
+    if (next.size !== picked.value.size) {
+      picked.value = next
+      savePicked()
+    }
+  }
+
+  const pickedCount = computed(() => filteredRequests.value.filter(request => picked.value.has(request.id)).length)
+
   const updateTime = computed(() => new Date(updated.value).toLocaleTimeString())
   const filteredRequests = computed(() => {
+    // Saknade värden behandlas som tom sträng så att jämförelsen blir konsekvent
+    const compare = (x, y) => (x ?? '').localeCompare(y ?? '')
     return requests.value.filter(request => request.item.location.libraryName === selectedLibrary.value).sort((a,b) => {
-      let location = a.item.location.name.localeCompare(b.item.location.name);
-      let callNumber = (a.item.callNumber && b.item.callNumber) ? a.item.callNumber.localeCompare(b.item.callNumber) : -1;
-      let suffix = (a.item.callNumberComponents.suffix && b.item.callNumberComponents.suffix) ? a.item.callNumberComponents.suffix.localeCompare(b.item.callNumberComponents.suffix) : -1; 
-      return location || callNumber || suffix;      
+      return compare(a.item.location?.name, b.item.location?.name)
+        || compare(a.item.callNumber, b.item.callNumber)
+        || compare(a.item.callNumberComponents?.suffix, b.item.callNumberComponents?.suffix)
     })
   })
 
@@ -118,9 +171,21 @@
   const getSlips = async () => {
     updated.value = Date.now()
     finishedLoading.value = false
+    errorMessage.value = null
     requests.value=[]
     // const { data: slips } = await useFetch('/api/getPagingSlips', {server: false})
-    const slips = await $fetch('/api/getPagingSlips')
+    let slips
+    try {
+      slips = await $fetch('/api/getPagingSlips')
+    } catch (error) {
+      errorMessage.value = handleFetchError(error)
+      return
+    }
+
+    // Rensa bara om hämtningen lyckades, annars skulle alla avbockningar försvinna vid ett fel
+    if (Array.isArray(slips)) {
+      prunePicked(new Set(slips.map(request => request.id)))
+    }
 
     requests.value = slips.filter(request => {
       if (request.item !== undefined && request.item.status !== 'Missing') {
@@ -136,6 +201,7 @@
   }
 
   onMounted(async () => {
+    loadPicked()
     await getSlips()
   })
 </script>
@@ -161,5 +227,17 @@
   }
   .request {
     margin-bottom: 1rem;
+    padding: .3rem;
+    border-radius: 5px;
   }
+  .error {
+    color: red;
+  }
+  .pickBtn {
+    margin-left: 0;
+  }
+  .picked {
+    background-color: #e6e6e6;
+  }
+
 </style>

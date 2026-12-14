@@ -1,5 +1,8 @@
 import Folio from '@indexdata/foliojs'
 
+// Escapar ett värde för användning inom citattecken i en CQL-fråga och URL-kodar resultatet
+const cqlValue = (value) => encodeURIComponent(String(value).replace(/[\\"*?^]/g, '\\$&'))
+
 class FolioCommunicator {
   constructor(url, tenant, username, password) {
     this.url = url
@@ -14,25 +17,20 @@ class FolioCommunicator {
   async createOrUpdateCredentials(userId, password) {
     await this._checkSession()
 
-    try {  
-      let path = "/patron-pin";
-      let body = {
-        id: userId,
-        pin: password
-      };
-  
-      return await this.session.folioFetch(path, { json: body });
-      
-    } catch (error) {
-      console.error(error.message)
-    }
+    const path = "/patron-pin";
+    const body = {
+      id: userId,
+      pin: password
+    };
+
+    return await this.session.folioFetch(path, { json: body });
   }
 
   async getUserWithBarcode(barcode) {
     await this._checkSession()
     
     const path = "/users?limit=1&query="
-    const query = `(barcode="${barcode}" or username="${barcode}")`
+    const query = `(barcode="${cqlValue(barcode)}" or username="${cqlValue(barcode)}")`
     const body = await this.session.folioFetch(path+query)
     return body.users[0]
   }
@@ -40,13 +38,36 @@ class FolioCommunicator {
   async getPagingSlips() {
     await this._checkSession()
     try {
-      let paged = await this.session.folioFetch('/circulation/requests?limit=100&query=(requestType="Page" and status="Open - Not yet filled") sortby requestDate')
-      let recalls = await this.session.folioFetch('/circulation/requests?limit=500&query=(requestType="Recall" and status="Open - Not yet filled") sortby requestDate')
+      const paged = await this._fetchAllRequests('(requestType="Page" and status="Open - Not yet filled") sortby requestDate')
+      const recalls = await this._fetchAllRequests('(requestType="Recall" and status="Open - Not yet filled") sortby requestDate')
 
-      return [...paged.requests, ...recalls.requests.filter(request => request.item.status == 'In process')]
+      const requests = [...paged, ...recalls.filter(request => request.item?.status == 'In process')]
+
+      for (const request of requests) {
+        // Reservationer kan sakna item (t.ex. borttaget exemplar)
+        if (request.item) {
+          request.item.loanType = await this.getItemLoanType(request.itemId)
+        }
+      }
+
+      return requests
     } catch (error) {
       console.error(error.message);
+      throw error
     }
+  }
+
+  // Hämtar alla reservationer som matchar frågan, sida för sida
+  async _fetchAllRequests(query, pageSize = 200) {
+    const requests = []
+    let total = Infinity
+    while (requests.length < total) {
+      const page = await this.session.folioFetch(`/circulation/requests?limit=${pageSize}&offset=${requests.length}&query=${query}`)
+      requests.push(...page.requests)
+      total = page.totalRecords
+      if (page.requests.length === 0) break
+    }
+    return requests
   }
 
   async getServicePointsWithHoldShelf() {
@@ -57,6 +78,7 @@ class FolioCommunicator {
       return sp
     } catch (error) {
       console.error(error.message);
+      throw error
     }
   }
 
@@ -72,13 +94,31 @@ class FolioCommunicator {
 
       for (let index = 0; index < response.requests.length; index++) {
         let request = response.requests[index];
-        let user = await this.getUserWithBarcode(request.requester.barcode)
-        response.requests[index].requester.middleName=user.personal.middleName;        
+        if (request.requester?.barcode) {
+          let user = await this.getUserWithBarcode(request.requester.barcode)
+          request.requester.middleName=user?.personal?.middleName;
+        }
+        if (request.item) {
+          request.item.loanType = await this.getItemLoanType(request.itemId)
+        }
       }
       
       return response
     } catch (error) {
       console.error(error.message);
+      throw error
+    }
+  }
+
+  async getItemLoanType(itemId) {
+    if (!itemId) return undefined
+    await this._checkSession()
+    try {
+      const item = await this.session.folioFetch(`/inventory/items/${itemId}`)
+      return (item.temporaryLoanType ?? item.permanentLoanType)?.name
+    } catch (error) {
+      console.error(`Kunde inte hämta lånetyp för exemplar ${itemId}: ${error.message}`)
+      return undefined
     }
   }
 
@@ -86,7 +126,7 @@ class FolioCommunicator {
     await this._checkSession()
 
     let path = "/users?limit=1&query=";
-    let query = '(username="' + username + '")';
+    let query = `(username="${cqlValue(username)}")`;
 
     let data = await this.session.folioFetch(path + query);
 
@@ -96,13 +136,20 @@ class FolioCommunicator {
     }
 
     return res;
+  }
+
+  // Aktiverar en användare och tar bort utgångsdatumet. FOLIO kräver hela posten vid PUT.
+  async reactivateUser(user) {
+    await this._checkSession()
+    const { expirationDate, ...rest } = user
+    await this.session.folioFetch(`/users/${user.id}`, { method: 'PUT', json: { ...rest, active: true } })
   }
 
   async getUserByExternalSystemId(externalSystemId) {
     await this._checkSession()
 
     let path = "/users?limit=1&query=";
-    let query = '(externalSystemId="' + externalSystemId + '")';
+    let query = `(externalSystemId="${cqlValue(externalSystemId)}")`;
 
     let data = await this.session.folioFetch(path + query);
 
@@ -112,17 +159,6 @@ class FolioCommunicator {
     }
 
     return res;
-  }
-
-  async updatePassword(username, password) {
-    try {
-      let user = await this.getUser(username);
-      const res = await this.createOrUpdateCredentials(user.id, password);
-      return res      
-    } catch (error) {
-      console.error(error.message);
-      
-    }
   }
 
   async _checkSession() {

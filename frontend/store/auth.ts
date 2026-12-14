@@ -14,16 +14,21 @@ export const useAuthStore = defineStore('auth', {
   }),
   actions: {
     async authenticateUser({username, password}: UserPayloadInterface) {
-      const response:any = await $fetch('/api/session/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json'},
-        body: { username, password}
-      }).catch((error) => {
-        this.errorMessage=error.data
-        return error.data
-      })
-      
-      const token = useCookie('token', {expires: new Date(response?.exp * 1000)})
+      this.errorMessage = ''
+      let response:any
+      try {
+        response = await $fetch('/api/session/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json'},
+          body: { username, password}
+        })
+      } catch (error:any) {
+        this.errorMessage = error?.data || 'Inloggningen misslyckades'
+        this.authenticated = false
+        return
+      }
+
+      const token = useCookie('token', {expires: new Date(response.exp * 1000)})
       token.value = response.token
       this.authenticated = true
       this.username = response.username

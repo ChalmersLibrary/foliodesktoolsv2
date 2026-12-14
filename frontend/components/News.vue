@@ -1,6 +1,17 @@
 <template>
   <div>
     <h3>Nyheter i diskappen</h3>
+    <h4>14 december 2026</h4>
+    <div>
+      <ul>
+        <li>Framplockningslistan: bocka av böcker du har hämtat med knappen "Hämtad". Hämtade böcker får grå bakgrund och avbockningarna finns kvar när du uppdaterar listan. Reservationer som har försvunnit från listan tas bort automatiskt.</li>
+        <li>Framplockningslistan och rensning av reservationshyllan visar nu exemplarets lånetyp.</li>
+        <li>Lånetyperna In-library use only, Interlibrary-in loan och Interlibrary-in loan In-library-use-only visas i fetstil.</li>
+        <li>Status "In process" visas i fetstil i framplockningslistan.</li>
+        <li>Rensning av reservationshyllan kraschar inte längre när en låntagare saknar reservationsnummer.</li>
+        <li>Inaktiva användare med expiredate kan nu göras pinbyte på och då tas expiredate bort och kontot aktiveras igen.</li>
+      </ul>
+    </div>
     <h4>5 augusti 2026</h4>
     <div>
       <ul>

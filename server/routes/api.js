@@ -12,6 +12,10 @@ const deniedGroups = process.env.DENIEDGROUPS
 let folio = new FolioCommunicator(process.env.OKAPIURL, process.env.OKAPITENANT, process.env.OKAPIUSER, process.env.OKAPIPWD)
 
 
+const isPinResetAllowed = (user) => !(deniedGroups ?? '').includes(user.patronGroup)
+// Inaktiva användare med utgångsdatum får byta PIN; de aktiveras då igen
+const needsReactivation = (user) => !user.active && !!user.expirationDate
+
 const verifyToken = (req, res, next) => {
   const token = req.cookies["token"] || req.headers['authorization'] || req.headers.authorization
 
@@ -30,14 +34,21 @@ const verifyToken = (req, res, next) => {
   return next()
 }
 
+// Miljö (t.ex. development/test/production) så att gränssnittet kan markera icke-produktion.
+// Kräver ingen inloggning eftersom menyn visas även på inloggningssidan.
+router.get('/environment', (req, res) => {
+  res.json({ environment: process.env.NODE_ENV ?? 'production' })
+})
+
 router.post('/session/login', (req,res) => {
   try {
     const {username, password} = req.body
 
     if(!(username && password)) {
-      res.status(400).send(`Missing parameters, ${req.body.username}, ${req.body.password}`)
+      return res.status(400).send('Användarnamn och lösenord krävs')
     }
-    if(username in users && users[username]==password) {
+    // Object.hasOwn: "username in users" träffar även ärvda egenskaper som toString
+    if(Object.hasOwn(users, username) && users[username] === password) {
       let expires = Math.floor(Date.now() / 1000) + (4*60*60)
       let user = {username}
       const token = jwt.sign({user, exp: expires}, jwtSecret)
@@ -48,7 +59,8 @@ router.post('/session/login', (req,res) => {
       res.status(401).send('Invalid credentials!')
     }
   } catch (error) {
-    console.log(error.message);        
+    console.error(error.message);
+    res.status(500).send('Inloggningen misslyckades')
   }
 })
 
@@ -68,7 +80,11 @@ router.get('/user/:barcode', verifyToken,  async (req, res) => {
   
   try {
     let user = await folio.getUserWithBarcode(barcode)
-    user.pwdReset = deniedGroups.includes(user.patronGroup)?false:true
+    if (!user) {
+      return res.status(404).send('Användaren hittades inte')
+    }
+    user.pwdReset = isPinResetAllowed(user)
+    user.reactivateOnPinChange = needsReactivation(user)
     // console.log(JSON.stringify(user,0,2));
     
     res.json(user)
@@ -85,11 +101,34 @@ router.post('/user/changepin', verifyToken, async (req,res) => {
   // console.log(username, password);
   
 
+  if (typeof password !== 'string' || !/^\d{6}$/.test(password)) {
+    return res.status(400).send('PIN-koden måste vara 6 siffror')
+  }
+
   try {
-    const resp = await folio.updatePassword(username, password)
-    res.send(resp)
+    const user = await folio.getUser(username)
+    if (!user) {
+      return res.status(404).send('Användaren hittades inte')
+    }
+    const reactivate = needsReactivation(user)
+    // 422 och inte 403, så att gränssnittet inte tolkar det som utgången inloggning
+    if (!isPinResetAllowed(user) || !(user.active || reactivate)) {
+      return res.status(422).send('PIN-byte är inte tillåtet för användaren')
+    }
+    await folio.createOrUpdateCredentials(user.id, password)
+
+    if (reactivate) {
+      try {
+        await folio.reactivateUser(user)
+      } catch (error) {
+        console.error('Återaktivering misslyckades:', error.message)
+        return res.status(500).send('PIN-koden byttes, men användaren kunde inte aktiveras igen')
+      }
+    }
+    res.json({ reactivated: reactivate })
   } catch (error) {
-    console.log(error.message);
+    console.error('PIN-byte misslyckades:', error.message);
+    res.status(500).send('PIN-byte misslyckades')
   }
   
 })
@@ -104,6 +143,7 @@ router.get('/getPagingSlips', verifyToken, async (req,res) => {
     res.json(slips)
   } catch (error) {
     console.error(error.message)
+    res.status(500).send('Kunde inte hämta framplockningslistan')
   }
 })
 
@@ -113,6 +153,7 @@ router.get('/getServicePoints', verifyToken, async (req,res) => {
     res.json(sp)
   } catch (error) {
     console.error(error.message);
+    res.status(500).send('Kunde inte hämta servicepunkter')
   }
 })
 
@@ -123,6 +164,7 @@ router.get('/getShelfList/:id', verifyToken, async (req, res) => {
     res.json(shelfList)
   } catch (error) {
     console.error(error.message);
+    res.status(500).send('Kunde inte hämta reservationshyllan')
   }
 })
 
