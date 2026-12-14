@@ -10,7 +10,10 @@
        <!-- ({{request.item.barcode }}) -->
        <br />
       <span>Barcode: </span> {{ request.item.barcode }}<br />
-      <span>Lånetyp: </span> {{ request.item.loanType ?? '-' }}<br />
+      <span>Lånetyp: </span>
+      <strong v-if="isHighlightedLoanType(request.item.loanType)">{{ request.item.loanType }}</strong>
+      <span v-else>{{ request.item.loanType ?? '-' }}</span>
+      <br />
       <!-- <strong>CallNumber:</strong> {{ request.item.callNumber }}
       {{request.item.callNumberComponents.suffix}}<br /> -->
       <span>Request status: </span> {{ request.status }} <br />
