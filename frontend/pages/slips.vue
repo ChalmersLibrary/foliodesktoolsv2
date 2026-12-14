@@ -20,9 +20,19 @@
         Separate Pages
       </label> -->
     </div>
-    <div>Antal reservationer: {{ filteredRequests.length }}</div>
+    <div>Antal reservationer: {{ filteredRequests.length }} <span class="noprint">({{ pickedCount }} hämtade)</span></div>
     <p></p>
-    <div class="request avoidPageBreak" v-for="request in filteredRequests" :key="request.id">
+    <div class="request avoidPageBreak" :class="{ picked: picked.has(request.id) }" v-for="request in filteredRequests" :key="request.id">
+      <span
+        class="btn noprint"
+        :class="{ active: picked.has(request.id) }"
+        role="checkbox"
+        :aria-checked="picked.has(request.id)"
+        tabindex="0"
+        @click="togglePicked(request.id)"
+        @keydown.enter.prevent="togglePicked(request.id)"
+        @keydown.space.prevent="togglePicked(request.id)"
+      >Hämtad</span>
       <div>
         <span>Location: </span>
         <strong>{{ request.item.location.name }}</strong>
@@ -106,6 +116,40 @@
     let libraries = [...new Set(requests.value.map(req => req.item.location.libraryName))]
     return libraries
   })
+  // Avbockade (hämtade) request-id:n sparas i webbläsaren så att de överlever en uppdatering
+  const PICKED_KEY = 'pagingSlips.picked'
+  const picked = ref(new Set())
+
+  const loadPicked = () => {
+    try {
+      picked.value = new Set(JSON.parse(localStorage.getItem(PICKED_KEY) ?? '[]'))
+    } catch {
+      picked.value = new Set()
+    }
+  }
+
+  const savePicked = () => {
+    localStorage.setItem(PICKED_KEY, JSON.stringify([...picked.value]))
+  }
+
+  const togglePicked = (id) => {
+    const next = new Set(picked.value)
+    next.has(id) ? next.delete(id) : next.add(id)
+    picked.value = next
+    savePicked()
+  }
+
+  // Ta bort avbockningar för reservationer som inte längre finns i listan
+  const prunePicked = (currentIds) => {
+    const next = new Set([...picked.value].filter(id => currentIds.has(id)))
+    if (next.size !== picked.value.size) {
+      picked.value = next
+      savePicked()
+    }
+  }
+
+  const pickedCount = computed(() => filteredRequests.value.filter(request => picked.value.has(request.id)).length)
+
   const updateTime = computed(() => new Date(updated.value).toLocaleTimeString())
   const filteredRequests = computed(() => {
     return requests.value.filter(request => request.item.location.libraryName === selectedLibrary.value).sort((a,b) => {
@@ -127,6 +171,11 @@
     // const { data: slips } = await useFetch('/api/getPagingSlips', {server: false})
     const slips = await $fetch('/api/getPagingSlips')
 
+    // Rensa bara om hämtningen lyckades, annars skulle alla avbockningar försvinna vid ett fel
+    if (Array.isArray(slips)) {
+      prunePicked(new Set(slips.map(request => request.id)))
+    }
+
     requests.value = slips.filter(request => {
       if (request.item !== undefined && request.item.status !== 'Missing') {
         return request
@@ -141,6 +190,7 @@
   }
 
   onMounted(async () => {
+    loadPicked()
     await getSlips()
   })
 </script>
@@ -166,5 +216,11 @@
   }
   .request {
     margin-bottom: 1rem;
+    padding: .3rem;
+    border-radius: 5px;
   }
+  .picked {
+    background-color: #e6e6e6;
+  }
+
 </style>
