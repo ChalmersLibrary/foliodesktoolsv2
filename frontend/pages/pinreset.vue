@@ -106,9 +106,9 @@
         if (response?.reactivated) {
           // Visa det nya läget utan att hämta om användaren
           user.value = { ...user.value, active: true, expirationDate: undefined, reactivateOnPinChange: false }
-          pinMessageOk.value = "Pin changed successfully. Användaren är aktiverad igen och utgångsdatumet är borttaget."
+          pinMessageOk.value = "Pin ändrad. Användaren är aktiverad igen."
         } else {
-          pinMessageOk.value = "Pin changed successfully"
+          pinMessageOk.value = "Pin ändrad"
         }
       } catch (error) {
         console.log(error.message)
