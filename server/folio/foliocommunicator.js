@@ -14,18 +14,13 @@ class FolioCommunicator {
   async createOrUpdateCredentials(userId, password) {
     await this._checkSession()
 
-    try {  
-      let path = "/patron-pin";
-      let body = {
-        id: userId,
-        pin: password
-      };
-  
-      return await this.session.folioFetch(path, { json: body });
-      
-    } catch (error) {
-      console.error(error.message)
-    }
+    const path = "/patron-pin";
+    const body = {
+      id: userId,
+      pin: password
+    };
+
+    return await this.session.folioFetch(path, { json: body });
   }
 
   async getUserWithBarcode(barcode) {
@@ -133,14 +128,11 @@ class FolioCommunicator {
   }
 
   async updatePassword(username, password) {
-    try {
-      let user = await this.getUser(username);
-      const res = await this.createOrUpdateCredentials(user.id, password);
-      return res      
-    } catch (error) {
-      console.error(error.message);
-      
+    const user = await this.getUser(username);
+    if (!user) {
+      throw new Error(`Användaren ${username} hittades inte`)
     }
+    return await this.createOrUpdateCredentials(user.id, password);
   }
 
   async _checkSession() {

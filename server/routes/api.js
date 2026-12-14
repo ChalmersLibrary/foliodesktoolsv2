@@ -90,7 +90,8 @@ router.post('/user/changepin', verifyToken, async (req,res) => {
     const resp = await folio.updatePassword(username, password)
     res.send(resp)
   } catch (error) {
-    console.log(error.message);
+    console.error('PIN-byte misslyckades:', error.message);
+    res.status(500).send('PIN-byte misslyckades')
   }
   
 })
