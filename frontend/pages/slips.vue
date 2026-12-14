@@ -24,7 +24,7 @@
     <p></p>
     <div class="request avoidPageBreak" :class="{ picked: picked.has(request.id) }" v-for="request in filteredRequests" :key="request.id">
       <span
-        class="btn noprint"
+        class="btn pickBtn noprint"
         :class="{ active: picked.has(request.id) }"
         role="checkbox"
         :aria-checked="picked.has(request.id)"
@@ -232,6 +232,9 @@
   }
   .error {
     color: red;
+  }
+  .pickBtn {
+    margin-left: 0;
   }
   .picked {
     background-color: #e6e6e6;
