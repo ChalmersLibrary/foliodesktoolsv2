@@ -73,7 +73,7 @@ class FolioCommunicator {
       for (let index = 0; index < response.requests.length; index++) {
         let request = response.requests[index];
         let user = await this.getUserWithBarcode(request.requester.barcode)
-        response.requests[index].requester.middleName=user.personal.middleName;        
+        response.requests[index].requester.middleName=user?.personal?.middleName;
       }
       
       return response
