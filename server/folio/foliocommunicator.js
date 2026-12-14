@@ -38,10 +38,13 @@ class FolioCommunicator {
       let paged = await this.session.folioFetch('/circulation/requests?limit=100&query=(requestType="Page" and status="Open - Not yet filled") sortby requestDate')
       let recalls = await this.session.folioFetch('/circulation/requests?limit=500&query=(requestType="Recall" and status="Open - Not yet filled") sortby requestDate')
 
-      const requests = [...paged.requests, ...recalls.requests.filter(request => request.item.status == 'In process')]
+      const requests = [...paged.requests, ...recalls.requests.filter(request => request.item?.status == 'In process')]
 
       for (const request of requests) {
-        request.item.loanType = await this.getItemLoanType(request.itemId)
+        // Reservationer kan sakna item (t.ex. borttaget exemplar)
+        if (request.item) {
+          request.item.loanType = await this.getItemLoanType(request.itemId)
+        }
       }
 
       return requests
@@ -73,9 +76,13 @@ class FolioCommunicator {
 
       for (let index = 0; index < response.requests.length; index++) {
         let request = response.requests[index];
-        let user = await this.getUserWithBarcode(request.requester.barcode)
-        response.requests[index].requester.middleName=user?.personal?.middleName;
-        response.requests[index].item.loanType = await this.getItemLoanType(request.itemId)
+        if (request.requester?.barcode) {
+          let user = await this.getUserWithBarcode(request.requester.barcode)
+          request.requester.middleName=user?.personal?.middleName;
+        }
+        if (request.item) {
+          request.item.loanType = await this.getItemLoanType(request.itemId)
+        }
       }
       
       return response

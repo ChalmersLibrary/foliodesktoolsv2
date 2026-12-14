@@ -5,14 +5,14 @@
     <div class="shelfList avoidPageBreak" v-for="request in sortedShelfList" key="request.id">
       <!-- Sortera på namn -->
       <span>Reservationsnummer: </span>
-      <strong>{{ request.requester.middleName }}</strong><br />
-      <span>Titel:</span> {{ request.instance.title }}
+      <strong>{{ request.requester?.middleName }}</strong><br />
+      <span>Titel:</span> {{ request.instance?.title }}
        <!-- ({{request.item.barcode }}) -->
        <br />
-      <span>Barcode: </span> {{ request.item.barcode }}<br />
+      <span>Barcode: </span> {{ request.item?.barcode }}<br />
       <span>Lånetyp: </span>
-      <strong v-if="isHighlightedLoanType(request.item.loanType)">{{ request.item.loanType }}</strong>
-      <span v-else>{{ request.item.loanType ?? '-' }}</span>
+      <strong v-if="isHighlightedLoanType(request.item?.loanType)">{{ request.item.loanType }}</strong>
+      <span v-else>{{ request.item?.loanType ?? '-' }}</span>
       <br />
       <!-- <strong>CallNumber:</strong> {{ request.item.callNumber }}
       {{request.item.callNumberComponents.suffix}}<br /> -->
