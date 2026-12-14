@@ -42,7 +42,7 @@
         <span>Callnumber: </span>
         <strong>
           {{ request.item.callNumber }}
-          {{request.item.callNumberComponents.suffix}}
+          {{request.item.callNumberComponents?.suffix}}
         </strong>
       </div>
       <div>
@@ -53,9 +53,8 @@
           <span>Author: </span>
           <span
             v-for="author in request.instance.contributorNames"
-            v-html="author.name" :key="author.name"
-          >
-          </span>
+            :key="author.name"
+          >{{ author.name }}</span>
         </div>
       </div>
       <div v-if="request.instance.editions!=null">
