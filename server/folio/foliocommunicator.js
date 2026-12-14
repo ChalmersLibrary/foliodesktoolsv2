@@ -35,10 +35,10 @@ class FolioCommunicator {
   async getPagingSlips() {
     await this._checkSession()
     try {
-      let paged = await this.session.folioFetch('/circulation/requests?limit=100&query=(requestType="Page" and status="Open - Not yet filled") sortby requestDate')
-      let recalls = await this.session.folioFetch('/circulation/requests?limit=500&query=(requestType="Recall" and status="Open - Not yet filled") sortby requestDate')
+      const paged = await this._fetchAllRequests('(requestType="Page" and status="Open - Not yet filled") sortby requestDate')
+      const recalls = await this._fetchAllRequests('(requestType="Recall" and status="Open - Not yet filled") sortby requestDate')
 
-      const requests = [...paged.requests, ...recalls.requests.filter(request => request.item?.status == 'In process')]
+      const requests = [...paged, ...recalls.filter(request => request.item?.status == 'In process')]
 
       for (const request of requests) {
         // Reservationer kan sakna item (t.ex. borttaget exemplar)
@@ -52,6 +52,19 @@ class FolioCommunicator {
       console.error(error.message);
       throw error
     }
+  }
+
+  // Hämtar alla reservationer som matchar frågan, sida för sida
+  async _fetchAllRequests(query, pageSize = 200) {
+    const requests = []
+    let total = Infinity
+    while (requests.length < total) {
+      const page = await this.session.folioFetch(`/circulation/requests?limit=${pageSize}&offset=${requests.length}&query=${query}`)
+      requests.push(...page.requests)
+      total = page.totalRecords
+      if (page.requests.length === 0) break
+    }
+    return requests
   }
 
   async getServicePointsWithHoldShelf() {
