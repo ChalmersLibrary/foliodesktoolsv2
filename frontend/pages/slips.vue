@@ -32,7 +32,7 @@
         @click="togglePicked(request.id)"
         @keydown.enter.prevent="togglePicked(request.id)"
         @keydown.space.prevent="togglePicked(request.id)"
-      >Hämtad</span>
+      >{{ picked.has(request.id) ? '☑ Hämtad' : '☐ Skall hämtas' }}</span>
       <div>
         <span>Location: </span>
         <strong>{{ request.item.location.name }}</strong>
